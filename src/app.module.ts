@@ -14,6 +14,8 @@ import { UsersModule } from './users/users.module';
 import { ProfileModule } from './profile/profile.module';
 import { InvitationsModule } from './invitations/invitations.module';
 import { AdminModule } from './admin/admin.module';
+import { DriverModule } from './driver/driver.module';
+import { VehiclesModule } from './vehicles/vehicles.module';
 
 @Module({
   imports: [
@@ -54,6 +56,8 @@ import { AdminModule } from './admin/admin.module';
     ProfileModule,
     InvitationsModule,
     AdminModule,
+    DriverModule,
+    VehiclesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

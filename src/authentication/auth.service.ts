@@ -250,7 +250,7 @@ export class AuthService {
 
     const onboardingCompleted =
       canonicalRole === 'Driver'
-        ? !!driverProfile
+        ? !!driverProfile?.onboardingSubmittedAt
         : canonicalRole === 'Mechanic'
           ? !!mechanicProfile
           : true;
@@ -270,6 +270,14 @@ export class AuthService {
             emergencyPhone: driverProfile.emergencyPhone,
             dateOfBirth: driverProfile.dateOfBirth,
             emergencyContactName: driverProfile.emergencyContactName,
+            middleName: driverProfile.middleName,
+            age: driverProfile.age,
+            gender: driverProfile.gender,
+            height: driverProfile.height,
+            bloodGroup: driverProfile.bloodGroup,
+            passportPhotoUrl: driverProfile.passportPhotoUrl,
+            verificationStatus: driverProfile.verificationStatus,
+            onboardingSubmittedAt: driverProfile.onboardingSubmittedAt,
           }
         : null,
       mechanic: mechanicProfile

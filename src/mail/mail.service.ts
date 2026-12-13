@@ -18,6 +18,9 @@ import {
   WelcomeEmailData,
   PasswordResetData,
   TradingAccountIntegrationData,
+  DriverOnboardingReceivedData,
+  DriverVerifiedData,
+  DriverVerificationRejectedData,
 } from './interfaces/mail-template.interface';
 
 @Injectable()
@@ -317,6 +320,47 @@ export class MailService {
     const subject = `Trading Account Integration Failed - ${data.platform} - Darahaul`;
     await this.sendMail(to, subject, html, undefined, this.emailAttachments);
     this.logger.log(`Trading account integration failed email sent to ${to}`);
+  }
+
+  /**
+   * Send driver onboarding receipt acknowledgment email.
+   */
+  async sendDriverOnboardingReceivedEmail(
+    to: string,
+    data: DriverOnboardingReceivedData,
+  ): Promise<void> {
+    const html =
+      this.mailTemplateService.generateDriverOnboardingReceivedEmail(data);
+    const subject = `Onboarding Application Received - Darahaul`;
+    await this.sendMail(to, subject, html, undefined, this.emailAttachments);
+    this.logger.log(`Driver onboarding receipt email sent to ${to}`);
+  }
+
+  /**
+   * Send driver verification approved / welcome email with dashboard link.
+   */
+  async sendDriverVerifiedEmail(
+    to: string,
+    data: DriverVerifiedData,
+  ): Promise<void> {
+    const html = this.mailTemplateService.generateDriverVerifiedEmail(data);
+    const subject = `Your Darahaul Driver Account is Verified`;
+    await this.sendMail(to, subject, html, undefined, this.emailAttachments);
+    this.logger.log(`Driver verified email sent to ${to}`);
+  }
+
+  /**
+   * Send driver verification rejected email.
+   */
+  async sendDriverVerificationRejectedEmail(
+    to: string,
+    data: DriverVerificationRejectedData,
+  ): Promise<void> {
+    const html =
+      this.mailTemplateService.generateDriverVerificationRejectedEmail(data);
+    const subject = `Verification Update - Darahaul Driver Account`;
+    await this.sendMail(to, subject, html, undefined, this.emailAttachments);
+    this.logger.log(`Driver verification rejected email sent to ${to}`);
   }
 
   /**

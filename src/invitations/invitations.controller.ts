@@ -4,12 +4,14 @@ import {
   Delete,
   Get,
   Param,
+  Patch,
   Post,
   Request,
   UseGuards,
 } from '@nestjs/common';
 import { InvitationsService } from './invitations.service';
 import { CreateInvitationDto } from './dto/create-invitation.dto';
+import { UpdateInvitationDto } from './dto/update-invitation.dto';
 import { AcceptInvitationDto } from './dto/accept-invitation.dto';
 import { JwtAuthGuard } from '../authentication/guards/jwt-auth.guard';
 import { RolesGuard } from '../authentication/guards/roles.guard';
@@ -48,6 +50,17 @@ export class InvitationsController {
   @Public()
   async acceptInvitation(@Body() dto: AcceptInvitationDto) {
     return this.invitationsService.acceptInvitation(dto);
+  }
+
+  @Patch(':id')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(user_role.Admin_L1, user_role.Super_Admin)
+  async updateInvitation(
+    @Param('id') id: string,
+    @Body() dto: UpdateInvitationDto,
+    @Request() req: any,
+  ) {
+    return this.invitationsService.updateInvitation(id, dto, req.user.id);
   }
 
   @Post(':id/resend')

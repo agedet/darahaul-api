@@ -8,6 +8,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../database/prisma.service';
 import { CreateInvitationDto } from './dto/create-invitation.dto';
+import { UpdateInvitationDto } from './dto/update-invitation.dto';
 import { AcceptInvitationDto } from './dto/accept-invitation.dto';
 import { user_role, invitation_status } from '@prisma/client';
 import { randomUUID } from 'crypto';
@@ -79,7 +80,7 @@ export class InvitationsService {
 
     if (
       existingInvitation &&
-      existingInvitation.status === invitation_status.PENDING &&
+      existingInvitation.status === invitation_status.Pending &&
       existingInvitation.expires_at > new Date()
     ) {
       throw new ConflictException(
@@ -100,7 +101,7 @@ export class InvitationsService {
         token: randomUUID(),
         expires_at: expiresAt,
         invited_by: invitedById,
-        status: invitation_status.PENDING,
+        status: invitation_status.Pending,
       },
       include: {
         inviter: true,
@@ -179,7 +180,7 @@ export class InvitationsService {
       throw new NotFoundException('Invitation not found');
     }
 
-    if (invitation.status !== invitation_status.PENDING) {
+    if (invitation.status !== invitation_status.Pending) {
       throw new BadRequestException(
         `Cannot resend a ${invitation.status.toLowerCase()} invitation`,
       );
@@ -273,6 +274,110 @@ export class InvitationsService {
     };
   }
 
+  /**
+   * Update a pending invitation's details. Only pending invitations can be
+   * edited. Admin_L1 can only edit non-admin invitations and only assign
+   * team roles (Admin_L2, Mechanic, Driver); Super_Admin can edit anything.
+   */
+  async updateInvitation(
+    id: string,
+    dto: UpdateInvitationDto,
+    actorId: string,
+  ): Promise<any> {
+    const invitation = await this.prisma.invitation.findUnique({
+      where: { id },
+    });
+
+    if (!invitation) {
+      throw new NotFoundException('Invitation not found');
+    }
+
+    if (invitation.status !== invitation_status.Pending) {
+      throw new BadRequestException(
+        `Cannot edit a ${invitation.status.toLowerCase()} invitation`,
+      );
+    }
+
+    const actor = await this.prisma.users.findUnique({
+      where: { id: actorId },
+    });
+    const actorRole = actor?.role as user_role;
+
+    const adminRoles: user_role[] = [
+      user_role.Super_Admin,
+      user_role.Admin_L1,
+      user_role.Admin_L2,
+    ];
+    const isAdminRoleInvite = adminRoles.includes(invitation.role);
+
+    if (actorRole !== user_role.Super_Admin) {
+      if (actorRole !== user_role.Admin_L1) {
+        throw new BadRequestException(
+          'You do not have permission to edit invitations',
+        );
+      }
+      if (isAdminRoleInvite) {
+        throw new BadRequestException(
+          'You can only edit invitations for Admin_L2, Mechanic, or Driver roles',
+        );
+      }
+      if (dto.role && !INVITABLE_ROLES.includes(dto.role)) {
+        throw new BadRequestException(
+          `Cannot assign role ${dto.role}. Allowed roles: ${INVITABLE_ROLES.join(', ')}`,
+        );
+      }
+    }
+
+    if (dto.role && !Object.values(user_role).includes(dto.role)) {
+      throw new BadRequestException(`Invalid role: ${dto.role}`);
+    }
+
+    const nextEmail = dto.email?.toLowerCase().trim();
+    if (nextEmail && nextEmail !== invitation.email) {
+      const existingUser = await this.prisma.users.findFirst({
+        where: { email: nextEmail },
+      });
+      if (existingUser) {
+        throw new ConflictException('A user with this email already exists');
+      }
+      const existingInvitation = await this.prisma.invitation.findUnique({
+        where: { email: nextEmail },
+      });
+      if (existingInvitation && existingInvitation.id !== invitation.id) {
+        throw new ConflictException(
+          'Another invitation already exists for this email',
+        );
+      }
+    }
+
+    const updated = await this.prisma.invitation.update({
+      where: { id: invitation.id },
+      data: {
+        ...(nextEmail ? { email: nextEmail } : {}),
+        ...(dto.first_name ? { first_name: dto.first_name } : {}),
+        ...(dto.last_name ? { last_name: dto.last_name } : {}),
+        ...(dto.role ? { role: dto.role } : {}),
+        ...(dto.phone_number !== undefined
+          ? { phone_number: dto.phone_number || null }
+          : {}),
+      },
+    });
+
+    this.logger.log(`Invitation ${id} updated by ${actorId}`);
+
+    return {
+      id: updated.id,
+      email: updated.email,
+      first_name: updated.first_name,
+      last_name: updated.last_name,
+      role: updated.role,
+      phone_number: updated.phone_number,
+      status: updated.status,
+      expires_at: updated.expires_at,
+      created_at: updated.createdAt,
+    };
+  }
+
   async getInvitationByToken(token: string): Promise<any> {
     const invitation = await this.prisma.invitation.findUnique({
       where: { token },
@@ -283,7 +388,7 @@ export class InvitationsService {
       throw new NotFoundException('Invalid invitation token');
     }
 
-    if (invitation.status !== invitation_status.PENDING) {
+    if (invitation.status !== invitation_status.Pending) {
       throw new BadRequestException(
         `Invitation has already been ${invitation.status.toLowerCase()}`,
       );
@@ -292,7 +397,7 @@ export class InvitationsService {
     if (invitation.expires_at < new Date()) {
       await this.prisma.invitation.update({
         where: { id: invitation.id },
-        data: { status: invitation_status.EXPIRED },
+        data: { status: invitation_status.Expired },
       });
       throw new BadRequestException('Invitation has expired');
     }
@@ -316,7 +421,7 @@ export class InvitationsService {
       throw new NotFoundException('Invalid invitation token');
     }
 
-    if (invitation.status !== invitation_status.PENDING) {
+    if (invitation.status !== invitation_status.Pending) {
       throw new BadRequestException(
         `Invitation has already been ${invitation.status.toLowerCase()}`,
       );
@@ -325,7 +430,7 @@ export class InvitationsService {
     if (invitation.expires_at < new Date()) {
       await this.prisma.invitation.update({
         where: { id: invitation.id },
-        data: { status: invitation_status.EXPIRED },
+        data: { status: invitation_status.Expired },
       });
       throw new BadRequestException('Invitation has expired');
     }
@@ -403,7 +508,7 @@ export class InvitationsService {
       await tx.invitation.update({
         where: { id: invitation.id },
         data: {
-          status: invitation_status.ACCEPTED,
+          status: invitation_status.Accepted,
           accepted_at: new Date(),
         },
       });
@@ -443,7 +548,7 @@ export class InvitationsService {
       throw new NotFoundException('Invitation not found');
     }
 
-    if (invitation.status !== invitation_status.PENDING) {
+    if (invitation.status !== invitation_status.Pending) {
       throw new BadRequestException('Only pending invitations can be revoked');
     }
 
@@ -462,7 +567,7 @@ export class InvitationsService {
 
     await this.prisma.invitation.update({
       where: { id },
-      data: { status: invitation_status.REVOKED },
+      data: { status: invitation_status.Revoked },
     });
 
     this.logger.log(`Invitation ${id} revoked by ${userId}`);
