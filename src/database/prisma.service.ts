@@ -37,6 +37,13 @@ export class PrismaService
       adapter,
       log:
         process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
+      transactionOptions: {
+        maxWait: parseInt(process.env.DATABASE_MAX_WAIT || '15000', 10),
+        timeout: parseInt(
+          process.env.DATABASE_TRANSACTION_TIMEOUT || '30000',
+          10,
+        ),
+      },
     });
   }
 

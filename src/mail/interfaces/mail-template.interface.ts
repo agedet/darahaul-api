@@ -44,6 +44,16 @@ export interface LoginOTPData extends OTPEmailData {
   deviceInfo?: string;
 }
 
+export type DriverOnboardingReceivedData = BaseEmailData;
+
+export interface DriverVerifiedData extends BaseEmailData {
+  dashboardUrl?: string;
+}
+
+export interface DriverVerificationRejectedData extends BaseEmailData {
+  reason?: string;
+}
+
 export interface TradingAccountIntegrationData extends BaseEmailData {
   accountName: string;
   platform: string;

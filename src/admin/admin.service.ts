@@ -66,7 +66,7 @@ export class AdminService {
 
     if (
       existingInvitation &&
-      existingInvitation.status === invitation_status.PENDING &&
+      existingInvitation.status === invitation_status.Pending &&
       existingInvitation.expires_at > new Date()
     ) {
       throw new ConflictException(
@@ -87,7 +87,7 @@ export class AdminService {
         token: randomUUID(),
         expires_at: expiresAt,
         invited_by: invitedById,
-        status: invitation_status.PENDING,
+        status: invitation_status.Pending,
       },
       include: {
         inviter: { include: { user_profile: true } },

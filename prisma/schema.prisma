@@ -658,54 +658,86 @@ enum user_role {
 }
 
 enum vehicle_status {
-  ACTIVE
-  FAULT_REPORTED
-  AT_REPAIR_SHOP
-  UNDER_DIAGNOSIS
-  AWAITING_APPROVAL
-  REPAIR_IN_PROGRESS
-  FIXED
-  READY_FOR_PICKUP
-  RETIRED
+  Active
+  Fault_Reported
+  At_Repair_Shop
+  Under_Diagnosis
+  Awaiting_Approval
+  Repair_In_Progress
+  Fixed
+  Ready_For_Pickup
+  Retired
 
   @@schema("public")
 }
 
 enum assignment_status {
-  ACTIVE
-  ENDED
-  REASSIGNED
+  Active
+  Ended
+  Reassigned
 
   @@schema("public")
 }
 
 enum deposit_status {
-  PENDING
-  CONFIRMED
-  REJECTED
+  Pending
+  Confirmed
+  Rejected
 
   @@schema("public")
 }
 
 enum repair_status {
-  REPORTED
-  AT_SHOP
-  DIAGNOSED
-  AWAITING_APPROVAL
-  APPROVED
-  IN_PROGRESS
-  FIXED
-  PICKED_UP
-  REJECTED
+  Reported
+  At_Shop
+  Diagnosed
+  Awaiting_Approval
+  Approved
+  In_Progress
+  Fixed
+  Picked_Up
+  Rejected
 
   @@schema("public")
 }
 
 enum expense_status {
-  PENDING
-  APPROVED
-  REJECTED
-  PAID
+  Pending
+  Approved
+  Rejected
+  Paid
+
+  @@schema("public")
+}
+
+enum driver_verification_status {
+  Pending
+  Approved
+  Rejected
+
+  @@schema("public")
+}
+
+enum identity_document_type {
+  National_Id
+  Passport
+  Drivers_License
+
+  @@schema("public")
+}
+
+enum driver_contact_type {
+  Referee
+  Guarantor
+
+  @@schema("public")
+}
+
+enum weekly_refund_status {
+  Pending
+  Confirmed
+  Rejected
+  Disputed
 
   @@schema("public")
 }
@@ -745,28 +777,112 @@ model user_profiles {
   user_role         user_roles[]
   sessions          session[]
   users             users        @relation(fields: [id], references: [id], onDelete: Cascade, map: "user_profiles_id_fkey")
+  verifiedDrivers   driver[]          @relation("DriverVerifier")
+  reviewedDocuments driver_document[] @relation("DocumentReviewer")
+  confirmedRefunds  weekly_refund[]   @relation("RefundConfirmer")
+  assignedAssignments vehicle_assignment[] @relation("AssignmentAssigner")
 
   @@map("user_profiles")
   @@schema("public")
 }
 
 model driver {
-  id                   String   @id @default(uuid())
-  userId               String   @unique @db.Uuid
-  licenseNumber        String?
-  address              String?
-  emergencyPhone       String?
-  dateOfBirth          DateTime?
-  emergencyContactName String?
-  isActive             Boolean  @default(true)
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  id                    String   @id @default(uuid())
+  userId                String   @unique @db.Uuid
+  licenseNumber         String?
+  address               String?
+  emergencyPhone        String?
+  dateOfBirth           DateTime?
+  emergencyContactName  String?
+  middleName            String?
+  age                   Int?
+  gender                String?
+  height                String?
+  bloodGroup            String?
+  passportPhotoUrl      String?
+  verificationStatus    driver_verification_status @default(Pending)
+  onboardingSubmittedAt DateTime?
+  verifiedAt            DateTime?
+  verifiedById          String?  @db.Uuid
+  rejectionReason       String?
+  isActive              Boolean  @default(true)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
 
   user        user_profiles       @relation(fields: [userId], references: [id])
+  verifiedBy  user_profiles?      @relation("DriverVerifier", fields: [verifiedById], references: [id])
   deposits    deposit[]
   assignments vehicle_assignment[]
+  documents   driver_document[]
+  contacts    driver_contact[]
+  refunds     weekly_refund[]
 
   @@map("drivers")
+  @@schema("public")
+}
+
+model driver_document {
+  id              String                     @id @default(uuid())
+  driverId        String
+  type            identity_document_type
+  documentNumber  String?
+  issuingCountry  String?
+  fileUrl         String
+  status          driver_verification_status @default(Pending)
+  rejectionReason String?
+  reviewedById    String?                    @db.Uuid
+  reviewedAt      DateTime?
+  createdAt       DateTime                   @default(now())
+  updatedAt       DateTime                   @updatedAt
+
+  driver     driver         @relation(fields: [driverId], references: [id], onDelete: Cascade)
+  reviewedBy user_profiles? @relation("DocumentReviewer", fields: [reviewedById], references: [id])
+
+  @@map("driver_documents")
+  @@schema("public")
+}
+
+model driver_contact {
+  id           String              @id @default(uuid())
+  driverId     String
+  type         driver_contact_type
+  fullName     String
+  phoneNumber  String
+  relationship String?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  driver driver @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@map("driver_contacts")
+  @@schema("public")
+}
+
+model weekly_refund {
+  id            String               @id @default(uuid())
+  driverId      String
+  vehicleId     String?
+  assignmentId  String?
+  weekStartDate DateTime
+  weekEndDate   DateTime
+  amount        Decimal              @db.Decimal(14, 2)
+  status        weekly_refund_status @default(Pending)
+  notes         String?
+  submittedAt   DateTime             @default(now())
+  confirmedAt   DateTime?
+  confirmedById String?              @db.Uuid
+  disputedAt    DateTime?
+  disputeReason String?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  driver      driver               @relation(fields: [driverId], references: [id])
+  vehicle     vehicle?             @relation(fields: [vehicleId], references: [id])
+  assignment  vehicle_assignment?  @relation(fields: [assignmentId], references: [id])
+  confirmedBy user_profiles?       @relation("RefundConfirmer", fields: [confirmedById], references: [id])
+
+  @@unique([driverId, weekStartDate])
+  @@map("weekly_refunds")
   @@schema("public")
 }
 
@@ -789,6 +905,10 @@ model mechanic {
 
 model vehicle {
   id                   String        @id @default(uuid())
+  name                 String?
+  category             String?
+  description          String?
+  images               String[]      @default([])
   plateNumber          String        @unique
   make                 String
   model                String
@@ -796,7 +916,7 @@ model vehicle {
   color                String?
   ownershipType        String        @default("COMPANY_OWNED")
   currentMileage       Int           @default(0)
-  status               vehicle_status @default(ACTIVE)
+  status               vehicle_status @default(Active)
   currentDriverId      String?   @db.Uuid
   purchasePrice        Decimal?      @db.Decimal(14, 2)
   insuranceExpiry      DateTime?
@@ -809,6 +929,7 @@ model vehicle {
   deposits      deposit[]
   repairs       repair[]
   expenses      expense[]
+  refunds       weekly_refund[]
 
   @@map("vehicles")
   @@schema("public")
@@ -821,16 +942,21 @@ model vehicle_assignment {
   weeklyPayment Decimal          @db.Decimal(14, 2)
   startDate     DateTime         @default(now())
   endDate       DateTime?
-  status        assignment_status @default(ACTIVE)
+  status        assignment_status @default(Active)
   handoverNotes String?
   startOdometer Int?
   endOdometer   Int?
+  assignedById  String?       @db.Uuid
+  assignedByName String?
+  assignedAt    DateTime?
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
-  vehicle  vehicle   @relation(fields: [vehicleId], references: [id])
-  driver   driver    @relation(fields: [driverId], references: [id])
-  deposits deposit[]
+  vehicle    vehicle         @relation(fields: [vehicleId], references: [id])
+  driver     driver          @relation(fields: [driverId], references: [id])
+  assignedBy user_profiles?  @relation("AssignmentAssigner", fields: [assignedById], references: [id])
+  deposits   deposit[]
+  refunds    weekly_refund[]
 
   @@map("vehicle_assignments")
   @@schema("public")
@@ -848,7 +974,7 @@ model deposit {
   paymentMethod  String
   reference      String?
   receiptUrl     String?
-  status         deposit_status @default(PENDING)
+  status         deposit_status @default(Pending)
   submittedAt    DateTime      @default(now())
   confirmedAt    DateTime?
   confirmedById  String?   @db.Uuid
@@ -880,7 +1006,7 @@ model repair {
   approvedAt       DateTime?
   fixedAt          DateTime?
   pickedUpAt       DateTime?
-  status           repair_status @default(REPORTED)
+  status           repair_status @default(Reported)
   diagnosisNotes   String?
   estimateCost     Decimal?     @db.Decimal(14, 2)
   finalCost        Decimal?     @db.Decimal(14, 2)
@@ -923,7 +1049,7 @@ model expense {
   category      String
   amount        Decimal       @db.Decimal(14, 2)
   receiptUrl    String?
-  status        expense_status @default(PENDING)
+  status        expense_status @default(Pending)
   requestedById String   @db.Uuid
   approvedById  String?  @db.Uuid
   approvedAt    DateTime?
@@ -989,10 +1115,10 @@ model session {
 }
 
 enum invitation_status {
-  PENDING
-  ACCEPTED
-  EXPIRED
-  REVOKED
+  Pending
+  Accepted
+  Expired
+  Revoked
 
   @@schema("public")
 }
@@ -1005,7 +1131,7 @@ model invitation {
   role        user_role
   phone_number String?
   token       String             @unique @default(uuid())
-  status      invitation_status  @default(PENDING)
+  status      invitation_status  @default(Pending)
   expires_at  DateTime
   invited_by  String             @db.Uuid
   accepted_at DateTime?

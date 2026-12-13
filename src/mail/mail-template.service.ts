@@ -9,6 +9,9 @@ import {
   LoginOTPData,
   OTPEmailData,
   TradingAccountIntegrationData,
+  DriverOnboardingReceivedData,
+  DriverVerifiedData,
+  DriverVerificationRejectedData,
 } from './interfaces/mail-template.interface';
 
 export interface AssistanceOfferedData {
@@ -249,7 +252,10 @@ export class MailTemplateService {
    * Button-only CTA for invitation emails. The invitation token must never
    * be rendered in the email body — it only travels inside the link.
    */
-  private generateInvitationButton(link: string, expiryMinutes: number): string {
+  private generateInvitationButton(
+    link: string,
+    expiryMinutes: number,
+  ): string {
     const expiryText =
       expiryMinutes >= 1440
         ? `This invitation expires in ${Math.round(expiryMinutes / 1440)} days`
@@ -508,5 +514,73 @@ export class MailTemplateService {
       </p>
     `;
     return this.getBaseTemplate('TRADING ACCOUNT DISCONNECTED', content);
+  }
+
+  /**
+   * Acknowledges receipt of a driver's onboarding application and lets them
+   * know it is undergoing verification.
+   */
+  generateDriverOnboardingReceivedEmail(
+    data: DriverOnboardingReceivedData,
+  ): string {
+    const content = `
+      <p style="margin: 0 0 20px 0;">Hello, ${data.firstName} ${data.lastName}</p>
+      <p style="margin: 0 0 20px 0;">We have received your driver onboarding application. Your documents and details are now <strong>undergoing verification</strong> by our admin team.</p>
+      <p style="margin: 0 0 20px 0;">You will receive an email as soon as your account has been verified and your dashboard is ready. No further action is needed from you at this time.</p>
+      <p style="margin: 0;"><strong>Email:</strong> ${data.email}</p>
+    `;
+    return this.getBaseTemplate('ONBOARDING APPLICATION RECEIVED', content);
+  }
+
+  /**
+   * Sent when an admin verifies a driver's documents — welcomes them to the
+   * platform with a button to access their dashboard.
+   */
+  generateDriverVerifiedEmail(data: DriverVerifiedData): string {
+    const dashboardUrl = data.dashboardUrl || this.resolveBaseUrl() || '#';
+    const content = `
+      <p style="margin: 0 0 20px 0;">Hello, ${data.firstName} ${data.lastName}</p>
+      <p style="margin: 0 0 20px 0;">Congratulations! Your driver account has been <strong>verified</strong>. Welcome to the Darahaul platform.</p>
+      <div style="background-color: #f0fdf4; border: 1px solid #22c55e; border-radius: 8px; padding: 20px; margin: 20px 0;">
+        <p style="margin: 0 0 10px 0; color: #15803d; font-weight: bold;">✓ Verification complete</p>
+        <p style="margin: 0;">You can now sign in to access your driver dashboard, view your assigned vehicle, submit weekly refunds and report vehicle faults.</p>
+      </div>
+      <table role="presentation" border="0" cellspacing="0" cellpadding="0" width="100%" style="width: 100%; border-collapse: collapse;">
+        <tr>
+          <td align="center" style="padding: 20px 0 0 0;">
+            <a href="${dashboardUrl}" target="_blank" style="display: inline-block; padding: 12px 25px; background-color: #000000; color: #ffffff; text-decoration: none; border-radius: 5px; font-family: 'Roboto', Arial, Helvetica, sans-serif; font-size: 16px; font-weight: bold;">
+              Access your dashboard
+            </a>
+          </td>
+        </tr>
+      </table>
+      <p style="text-align: center; margin: 30px 0 0 0; color: #64748B; font-size: 14px;">
+        If the button doesn't work, copy and paste this link into your browser:<br>
+        <a href="${dashboardUrl}" style="color: #5442A5; word-break: break-all;">${dashboardUrl}</a>
+      </p>
+    `;
+    return this.getBaseTemplate('WELCOME TO DARAHAUL', content);
+  }
+
+  /**
+   * Sent when an admin rejects a driver's onboarding application.
+   */
+  generateDriverVerificationRejectedEmail(
+    data: DriverVerificationRejectedData,
+  ): string {
+    const reason = data.reason || 'Your documents could not be verified.';
+    const content = `
+      <p style="margin: 0 0 20px 0;">Hello, ${data.firstName} ${data.lastName}</p>
+      <p style="margin: 0 0 20px 0;">Thank you for submitting your driver onboarding application. After review, we are unable to verify your documents at this time.</p>
+      <div style="background-color: #fef2f2; border: 1px solid #ef4444; border-radius: 8px; padding: 20px; margin: 20px 0;">
+        <p style="margin: 0 0 10px 0; color: #dc2626; font-weight: bold;">Verification unsuccessful</p>
+        <p style="margin: 0;"><strong>Reason:</strong> ${reason}</p>
+      </div>
+      <p style="margin: 0 0 20px 0;">Please log in to your account to review your application and resubmit the required information.</p>
+      <p style="text-align: center; margin: 30px 0 0 0; color: #64748B; font-size: 14px;">
+        If you believe this is a mistake, please contact our <a href="mailto:support@darahaul.com" style="color: #5442A5; text-decoration: underline;">support team</a>.
+      </p>
+    `;
+    return this.getBaseTemplate('VERIFICATION UPDATE', content);
   }
 }
